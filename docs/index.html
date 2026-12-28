@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Java Backend Lab · Willi Baymler</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vw;max-width:1180px;background:#101923;color:#ecf2fa;font:16px/1.6 system-ui}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+small,b,footer{font:13px/1.6 monospace;color:#92b8cf}a{color:#65dfbd;text-underline-offset:4px}
+main{display:grid;grid-template-columns:230px 1fr;gap:24px;margin:32px 0}
+nav{display:grid;align-content:start;gap:4px}nav a,button{padding:10px 14px;border:1px solid transparent;color:#bfd0df;border-radius:8px;text-decoration:none}
+button{background:#152231;font:inherit;cursor:pointer;border-color:#48576a}button:hover,nav a:hover{border-color:#65dfbd}
+[aria-current=true],[aria-pressed=true]{color:#102a31;background:#65dfbd}
+article{padding:clamp(18px,4vw,48px);background:#1b2939;border:1px solid #344556;border-radius:18px}
+h1,h2{line-height:1.15;letter-spacing:-.03em;margin:12px 0}h2{font-size:clamp(28px,4vw,42px)}
+p{color:#bed0e2;max-width:58ch}ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+li{font:13px monospace;padding:14px 8px;background:#122031;border-radius:7px;color:#93e5d2}li.warn{color:#ffcb86}
+section{margin:28px 0;border-top:1px solid #415267;padding-top:22px}strong{display:block;font-size:23px}
+@media(max-width:740px){main{grid-template-columns:1fr;margin:12px 0;gap:16px}nav{grid-template-columns:repeat(2,1fr);font-size:14px}nav a{padding:6px}button{font-size:14px}}
+</style>
+<header><div><small>WB / JAVA 17–21 · SPRING BOOT</small><h1>Java Backend Lab</h1></div><a href="https://github.com/wbdevkz/java-backend-lab">View repository ↗</a></header>
+<main><nav aria-label="Experiments"></nav><article>
+<small id="mode"></small><h2></h2><p></p><div class="row"><button id="first"></button><button id="second"></button></div>
+<section aria-live="polite"><b id="label"></b><ol></ol><small>FINAL STATE</small><strong></strong></section>
+<footer><a id="source">Inspect Java ↗</a><a href="https://github.com/wbdevkz/java-backend-lab/blob/main/src/test/java/lab/LabTest.java">Read tests ↗</a><button hidden id="again">Run again</button></footer>
+</article></main>
+<footer>Willi Baymler · Synthetic data · Run locally for live requests</footer>
+<script src="runs.js"></script>
+<script>
+const cases={
+ Debits:['Wallet debits','Can retries debit twice?','Eight workers each request 3,000 cents from a wallet holding 10,000. A row lock protects the balance while the service checks the request key.','One shared key','Eight unique keys'],
+ CloudQuota:['Cloud quota','Can provisioning exceed quota?','Eight workers request two vCPUs each. The quota is eight. A reservation is keyed by VM identity.','Different VMs','Same VM'],
+ Pipeline:['Build events','Can success regress?','A delayed running event follows success. A newer revision then tries to start work on the same attempt or a fresh one.','Same attempt','New attempt'],
+ Access:['Access policy','Which grant wins?','Alice checks an unrelated repository first. On her repository a 60-second grant overlaps a deny that expires after ten seconds.','At start','At second 10'],
+ ReviewQueue:['Review queue','Who owns the review?','Eight workers claim one ticket using atomic compare-and-set. Repeating the winning identity replays the claim.','Different reviewers','Same reviewer'],
+ Releases:['Release channels','Can a stale write undo rollback?','Ship v1 and v2, then roll back to v1. The rollback creates revision 3. Try publishing v3 with two expected revisions.','Expect 2','Expect 3'],
+ Reconciler:['Reconciliation','Is scaling safe?','Two replicas are running and four are desired. Wait for status to catch up with generation 3, then check ownership.','Owned resource','Foreign resource'],
+ Maintenance:['Replica safety','Which host can drain?','Evaluate A and B independently. Two healthy zones must remain. A is east, B is west. Move C to compare layouts.','C in west','C in north'],
+ Delivery:['Delivery review','What needs attention first?','API-7 is due in two days and WEB-3 tomorrow. Only blocked, unfinished work belongs on the agenda. DB-2 is unblocked.','WEB-3 open','WEB-3 done']
+};
+const el=s=>document.querySelector(s), live=['localhost','127.0.0.1'].includes(location.hostname)&&location.port==='8098';
+const keys=Object.keys(cases);
+for(const [i,k] of keys.entries()){
+ const a=document.createElement('a');a.href='#'+k;a.textContent='0'+(i+1)+'  '+cases[k][0];el('nav').append(a);
+}
+el('#mode').textContent=live?'LIVE · LOCAL JVM':'REPLAY · RECORDED JVM OUTPUT';
+el('#again').hidden=!live;
+let serial=0;
+async function show(alt=false){
+ const id=++serial,k=keys.includes(location.hash.slice(1))?location.hash.slice(1):'Debits';
+ const [,title,desc,left,right]=cases[k];
+ for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.hash==='#'+k);
+ el('h2').textContent=title;el('p').textContent=desc;
+ el('#source').href='https://github.com/wbdevkz/java-backend-lab/blob/main/src/main/java/lab/'+k+'.java';
+ [left,right].forEach((v,i)=>{const b=el(i?'#second':'#first');b.textContent=v;b.setAttribute('aria-pressed',!!i===alt);b.onclick=()=>show(!!i)});
+ el('#again').onclick=()=>show(alt);
+ el('#label').textContent=['Debits','CloudQuota','ReviewQueue'].includes(k)?'RESULTS BY WORKER · NOT TIME ORDER':'DECISION TRACE';
+ el('ol').replaceChildren();el('strong').textContent='Running…';
+ try{
+ let run=recordings[k][+alt];
+ if(live){const response=await fetch('/api/run/'+k+'?alternate='+alt,{method:'POST'});if(!response.ok)throw Error();run=await response.json()}
+ if(id!==serial)return;
+ run.trace.forEach((v,i)=>{const item=document.createElement('li');item.textContent=(i+1)+' · '+v;if(/DENY|STALE|DEFER|INSUFFICIENT|EXCEEDED|TAKEN|FOREIGN|TERMINAL/.test(v))item.className='warn';el('ol').append(item)});
+ el('strong').textContent=run.state;
+ }catch{if(id===serial)el('strong').textContent='Run unavailable. Check the service and retry.'}
+}
+window.onhashchange=()=>show();show();
+</script></html>
